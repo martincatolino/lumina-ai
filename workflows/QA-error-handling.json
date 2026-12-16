@@ -1,0 +1,117 @@
+{
+  "id": "MDjkl6IaJI8RVSt6",
+  "name": "LUMINA AI - QA - Error Handling",
+  "description": null,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        16
+      ],
+      "id": "d1e3f1a3-9845-481c-80c5-7c8629650aa7",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "={{ \"CONFIGURE_META_PHONE_NUMBER_ID\" }}",
+        "recipientPhoneNumber": "CONFIGURE_RECIPIENT_E164",
+        "textBody": "={{ $json.respuesta }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        736,
+        16
+      ],
+      "id": "3801907e-917e-414e-87ba-e2d3dab617d6",
+      "name": "Send message",
+      "webhookId": "71c7a74a-35fc-43d7-9730-873d321c2d5d"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const data = item.json;\n\n  const valido =\n    data.success === true &&\n    typeof data.respuesta === \"string\" &&\n    data.respuesta.trim().length > 0;\n\n  return {\n    json: {\n      success: valido,\n      respuesta: valido\n        ? data.respuesta.replace(/\\*\\*/g, \"*\").trim()\n        : \"No pude procesar tu consulta en este momento. Por favor, intenta nuevamente.\"\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        16
+      ],
+      "id": "b0354f65-9909-4351-9f0d-3a5a8a843cec",
+      "name": "Preparar_Respuesta_WhatsApp"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/lumina-ai-v1",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"mensaje\": \"\",\n  \"remitente\": \"\",\n  \"source\": \"whatsapp\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        272,
+        16
+      ],
+      "id": "72072106-f452-478f-bfb0-fab869251f9f",
+      "name": "Consultar_Lumina_AI",
+      "onError": "continueErrorOutput"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Consultar_Lumina_AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar_Respuesta_WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar_Lumina_AI": {
+      "main": [
+        [
+          {
+            "node": "Preparar_Respuesta_WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar_Respuesta_WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "active": false,
+  "pinData": {},
+  "staticData": null
+}

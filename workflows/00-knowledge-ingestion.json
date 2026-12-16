@@ -1,0 +1,149 @@
+{
+  "id": "at7RlizvMveA5o35",
+  "name": "LUMINA AI - 00 - Knowledge Ingestion",
+  "description": null,
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Lúmina Shop - Base del proyecto",
+        "formDescription": "Adjuntá Lumina_Shop_Base_Conocimiento_RAG.txt para alimentar el RAG.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Documento",
+              "fieldType": "file",
+              "acceptFileTypes": ".txt",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bc814c1f-e18f-4518-889f-ff1c560d6fe4",
+      "name": "Subir documentación del proyecto",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        16,
+        256
+      ],
+      "webhookId": "aa2a3adf-2ee3-4cd5-a9f4-0857e55d297b"
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "textSplittingMode": "custom",
+        "options": {}
+      },
+      "id": "f6814583-1396-458d-a44c-c7d8087c7736",
+      "name": "Leer y dividir documento",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 650,
+        "chunkOverlap": 100,
+        "options": {}
+      },
+      "id": "eeaece5f-dbfb-4d36-a55a-32ca81aae518",
+      "name": "Dividir en chunks",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        512,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "id": "25acf0e3-a40e-46dd-9e31-67571d98166b",
+      "name": "Embeddings Ollama - ingesta",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        288,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.4,
+      "position": [
+        368,
+        256
+      ],
+      "id": "b3f152e9-e18b-4212-a2a4-1b3095664b1d",
+      "name": "Cargar documentación a Supabase"
+    }
+  ],
+  "connections": {
+    "Subir documentación del proyecto": {
+      "main": [
+        [
+          {
+            "node": "Cargar documentación a Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer y dividir documento": {
+      "ai_document": [
+        [
+          {
+            "node": "Cargar documentación a Supabase",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dividir en chunks": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Leer y dividir documento",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama - ingesta": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Cargar documentación a Supabase",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "active": false,
+  "pinData": {},
+  "staticData": null
+}

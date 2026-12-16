@@ -1,0 +1,129 @@
+{
+  "id": "PYEkKWRFaZFBGJ7f",
+  "name": "LUMINA AI - 03 - Scheduled Daily Report",
+  "description": null,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "4d8b5cd6-50c5-487e-8d3a-71281f6b47bc",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "vManAxRqwVr5KFH3",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/vManAxRqwVr5KFH3",
+          "cachedResultName": "LUMINA AI - 02 - Daily Report"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        224,
+        0
+      ],
+      "id": "03d2a0e9-6f5a-4a80-8f8d-8213e9e6dfd8",
+      "name": "Call 'LUMINA AI - 02 - Daily Report'"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst k = data.kpis;\n\nif (!k || data.paginacion_completa !== true) {\n  throw new Error('Daily Report incompleto');\n}\n\nconst valor = v => v ?? 'No disponible';\n\nconst avance = k.avance_porcentaje == null\n  ? 'No disponible'\n  : Math.round(k.avance_porcentaje) + '%';\n\nconst acciones = [];\n\nif (k.tickets_bloqueados > 0)\n  acciones.push('Resolver los impedimentos del sprint.');\n\nif (k.bugs_criticos > 0)\n  acciones.push('Priorizar los bugs criticos.');\n\nif (k.tickets_vencidos > 0)\n  acciones.push('Revisar los tickets vencidos.');\n\nif (k.sin_responsable > 0)\n  acciones.push('Asignar responsables.');\n\nif (k.sin_vencimiento > 0)\n  acciones.push('Revisar las fechas pendientes.');\n\nif (!acciones.length)\n  acciones.push('Revisar el avance en la daily.');\n\nconst mensaje = [\n  '*LÚMINA AI | DAILY REPORT*',\n  '',\n  `📅 Fecha: ${data.fecha_reporte}`,\n  `📁 Proyecto: ${data.proyecto}`,\n  `Alcance: ${data.alcance}`,\n  '',\n  '*📊 AVANCE DEL SPRINT*',\n  `Avance: ${avance}`,\n  `Total: ${k.total_tickets}`,\n  `Por hacer: ${k.pendientes}`,\n  `En curso: ${k.en_curso}`,\n  `Finalizados: ${k.finalizados}`,\n  '',\n  '*🚨 ALERTAS OPERATIVAS*',\n  `Bugs abiertos: ${k.bugs_abiertos}`,\n  `Bugs criticos: ${k.bugs_criticos}`,\n  `Bloqueados: ${valor(k.tickets_bloqueados)}`,\n  `Vencidos: ${k.tickets_vencidos}`,\n  `Vencen hoy: ${k.vencen_hoy}`,\n  `Proximos vencimientos: ${k.proximos_vencimientos}`,\n  '',\n  '*📋 PLANIFICACION*',\n  `Sin responsable: ${k.sin_responsable}`,\n  `Sin vencimiento: ${k.sin_vencimiento}`,\n  '',\n  '*🎯 ACCIONES RECOMENDADAS*',\n  ...acciones.map(a => '- ' + a),\n  '',\n  'Fuente: Jira Cloud.',\n  'Reporte generado automaticamente por LÚMINA AI.'\n].join('\\n');\n\nreturn [{\n  json: {\n    success: true,\n    proyecto: data.proyecto,\n    fecha: data.fecha_reporte,\n    tipo: 'scheduled_daily_report',\n    kpis: k,\n    mensaje: mensaje\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "ffee0cbd-2226-470a-ae63-663c21e1e6a4",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "={{ \"CONFIGURE_META_PHONE_NUMBER_ID\" }}",
+        "recipientPhoneNumber": "CONFIGURE_RECIPIENT_E164",
+        "textBody": "={{ $json.mensaje }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "id": "9ee1e655-2c12-490f-89cc-66d023d897b2",
+      "name": "Send message",
+      "webhookId": "393f0e46-c201-41e2-ab39-a42fcca08f85"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Call 'LUMINA AI - 02 - Daily Report'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'LUMINA AI - 02 - Daily Report'": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "active": false,
+  "pinData": {},
+  "staticData": null
+}

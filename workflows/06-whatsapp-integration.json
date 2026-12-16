@@ -1,0 +1,382 @@
+{
+  "id": "wqbxW3FVCBcKgW5N",
+  "name": "LUMINA AI - 06 - WhatsApp Integration",
+  "description": null,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "2407e2ec-0b22-40ac-b135-96bf8640f1a6",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "phoneNumberId": "CONFIGURE_META_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "CONFIGURE_RECIPIENT_E164",
+        "template": "hello_world|en_US"
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "3ead98de-5502-414b-9c20-0a281404bef4",
+      "name": "Send template",
+      "webhookId": "f13ddda4-b900-4e5a-86d6-077784902f75"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "244c4dcc-7e75-4b8b-bdd7-0f941ca7781b",
+      "name": "WhatsApp Trigger",
+      "webhookId": "a84cbde8-ea54-4d38-927e-ff32df379174"
+    },
+    {
+      "parameters": {
+        "jsCode": "const resultado = [];\n\nfor (const item of $input.all()) {\n  const mensajes = item.json.messages ?? [];\n\n  for (const msg of mensajes) {\n    if (msg.type !== 'text') continue;\n    if (!msg.text?.body?.trim() || !msg.from) continue;\n\n    resultado.push({\n      json: {\n        mensaje: msg.text.body.trim(),\n        remitente: msg.from,\n        messageId: msg.id,\n        source: \"whatsapp\",\n        tipo: msg.type\n      }\n    });\n  }\n}\n\nreturn resultado;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "0a848950-7bfc-4c75-a062-aa643c720627",
+      "name": "Normalizar_Mensaje_WhatsApp"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/lumina-ai-v1",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  mensaje: $json.mensaje,\n  remitente: $json.remitente,\n  source: \"whatsapp\"\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1472,
+        112
+      ],
+      "id": "f0ce78d9-7ec0-4366-9cbb-ebe34a411b26",
+      "name": "Consultar_Lumina_AI",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d0afe67a-111c-467d-acc1-161a5a18881f",
+              "leftValue": "={{ String($json.remitente).trim() === \"CONFIGURE_AUTHORIZED_SENDER_WA_ID\" }}",
+              "rightValue": "CONFIGURE_AUTHORIZED_SENDER_WA_ID",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        944,
+        16
+      ],
+      "id": "c4b64d14-2c6e-41d4-a04c-de9dbfd76488",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "={{ \"CONFIGURE_META_PHONE_NUMBER_ID\" }}",
+        "recipientPhoneNumber": "CONFIGURE_RECIPIENT_E164",
+        "textBody": "={{ $json.respuesta }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        1936,
+        112
+      ],
+      "id": "bffc662c-ac9b-40a7-83b3-91ebfd7fc71d",
+      "name": "Send message",
+      "webhookId": "9f2c69c2-5a8f-4977-9abf-521f3a80db7b"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const data = item.json;\n\n  const valido =\n    data.success === true &&\n    typeof data.respuesta === \"string\" &&\n    data.respuesta.trim().length > 0;\n\n  return {\n    json: {\n      success: valido,\n      respuesta: valido\n        ? data.respuesta.replace(/\\*\\*/g, \"*\").trim()\n        : \"No pude procesar tu consulta en este momento. Por favor, intenta nuevamente.\"\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1712,
+        112
+      ],
+      "id": "1f5db1ce-dc90-495d-8d15-8de20b93556a",
+      "name": "Preparar_Respuesta_WhatsApp"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "4db733ce-f392-4fa3-9cd8-fc4e2639ca02",
+              "leftValue": "={{ /^CREAR TICKET\\s*\\|\\s*[^|\\s][^|]*\\|\\s*[^|\\s][^|]*$/i.test(String($json.mensaje ?? '').trim()) ? 'CREAR' : 'CONSULTA' }}",
+              "rightValue": "CREAR",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1216,
+        -16
+      ],
+      "id": "ee42c064-6500-41f8-9bb5-2ac3621171c4",
+      "name": "Detectar_Creacion_Ticket"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "lSyVnN9KMMZ6jX7y",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/lSyVnN9KMMZ6jX7y",
+          "cachedResultName": "LUMINA AI - 05 - Jira Write"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "titulo": "={{ $json.mensaje.split('|')[1].trim() }}",
+            "descripcion": "={{ $json.mensaje.split('|')[2].trim() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "titulo",
+              "displayName": "titulo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "descripcion",
+              "displayName": "descripcion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1584,
+        -112
+      ],
+      "id": "f0f9499d-c11e-4666-ba40-a6af649788e4",
+      "name": "Ejecutar_Creacion_Jira",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const key = String($input.first().json.key ?? '');\n\nif (/^MAND-\\d+$/.test(key)) {\n  return [{\n    json: {\n      respuesta:\n        `✅ *Ticket creado correctamente*\\n\\n` +\n        `📋 Código: ${key}\\n` +\n        `🔗 https://your-domain.atlassian.net/browse/${key}`\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    respuesta:\n      '⚠️ No pude confirmar la creación del ticket. Verificá Jira antes de volver a intentarlo.'\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        -96
+      ],
+      "id": "1662dd71-8fe2-4909-8088-106e961e0928",
+      "name": "Preparar_Confirmacion_Jira"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Send template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send template": {
+      "main": [
+        []
+      ]
+    },
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalizar_Mensaje_WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar_Mensaje_WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Detectar_Creacion_Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar_Lumina_AI": {
+      "main": [
+        [
+          {
+            "node": "Preparar_Respuesta_WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar_Respuesta_WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar_Respuesta_WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detectar_Creacion_Ticket": {
+      "main": [
+        [
+          {
+            "node": "Ejecutar_Creacion_Jira",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Consultar_Lumina_AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ejecutar_Creacion_Jira": {
+      "main": [
+        [
+          {
+            "node": "Preparar_Confirmacion_Jira",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar_Confirmacion_Jira",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar_Confirmacion_Jira": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "active": false,
+  "pinData": {},
+  "staticData": null
+}

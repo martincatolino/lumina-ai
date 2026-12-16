@@ -1,0 +1,80 @@
+ Lúmina Shop
+ BASE DE CONOCIMIENTO RAG / Versión reconstruida / 26 de noviembre de 2026
+
+
+ Documento de prueba de un proyecto ficticio. Reconstruido a partir de la información visible en las
+ pruebas anteriores del agente; no constituye una copia del documento original. Los datos no
+ recuperados se indican como pendientes de verificación.
+
+ 01. Descripción y objetivo
+ Lúmina Shop (LUM) es un proyecto de e-commerce para Lúmina Deco, empresa ficticia de artículos
+ de decoración para el hogar. El objetivo es desarrollar un sitio web responsive, para escritorio y
+ dispositivos móviles, que permita explorar productos, agregarlos al carrito y completar una compra
+ simple y segura.
+
+ 02. Alcance del MVP — referencia reconstruida
+  • Página de inicio con productos destacados y categorías.
+  • Catálogo de hasta 120 productos (PLP), con búsqueda y filtros básicos por categoría y precio.
+  • Ficha de producto (PDP): fotos, nombre, descripción, precio y disponibilidad.
+  • Carrito de compras: modificar cantidades y eliminar artículos.
+  • Checkout como invitado: captura de datos de envío y resumen del pedido.
+  • Integración de pasarela de pago en modo sandbox.
+  • Selección básica de modalidad de entrega y visualización del costo configurado.
+  • Correo de confirmación del pedido.
+  • Panel de administración básico para editar productos, precios y disponibilidad.
+  • Diseño responsive y pruebas en navegadores modernos.
+
+ 03. Fuera del alcance del MVP
+  • Aplicación móvil nativa.
+  • Programa de puntos y fidelización.
+  • Suscripciones o compras recurrentes.
+  • Marketplace con múltiples vendedores.
+  • Integración automática con ERP o sistema contable.
+  • Seguimiento logístico en tiempo real.
+
+
+
+
+LÚMINA AI | Documentación ficticia de prueba                                                           1
+ Gestión del proyecto
+ LÚMINA SHOP / Reglas operativas para pruebas del agente
+
+
+ 04. Estado y planificación
+ La respuesta del agente registrada el 25 de noviembre de 2026 describió el proyecto como en
+ desarrollo, con Sprint 1 en curso y sin salida a producción. Es una referencia histórica recuperada
+ de las pruebas, no un estado actual verificado. La planificación original contemplaba cuatro sprints;
+ no se recuperaron sus fechas, contenidos ni responsables individuales.
+
+ Los estados actuales, avances, fechas, dependencias, responsables y horas deberán consultarse
+ en Jira o en las fuentes operativas correspondientes cuando estén integradas. No deben inferirse
+ de esta documentación histórica.
+
+ 05. Control del alcance y solicitudes de cambio
+ Regla operativa propuesta para el proyecto final: si un requerimiento aparece explícitamente
+ excluido del MVP, clasificarlo como fuera de alcance y recomendar una solicitud de cambio
+ (Change Request). Si no existe evidencia suficiente, clasificarlo como pendiente de evaluación, sin
+ afirmar que está aprobado o excluido.
+
+ Caso de prueba: si el cliente solicita un programa de puntos y recompensas, corresponde identificar
+ que la fidelización está excluida del MVP. Su incorporación podría requerir diseño, desarrollo,
+ pruebas y evaluación de reglas de negocio. No se dispone de una estimación aprobada de costos,
+ plazos ni recursos adicionales.
+
+ Una solicitud de cambio debe incluir descripción, justificación, impacto preliminar y estado de
+ aprobación. El registro de la solicitud no implica aprobar el cambio ni modificar el alcance, el
+ presupuesto o el cronograma.
+
+ 06. Información pendiente de recuperar
+  • Backlog original, identificadores de tickets y criterios de aceptación detallados.
+  • Fechas de sprints, entregables y responsables individuales.
+  • Registro de riesgos, dependencias y estimaciones aprobadas.
+  • Documento original y referencias exactas a sus páginas o líneas.
+ Estos datos no se completan con supuestos. Para consultas que los requieran, el agente debe
+ reconocer la falta de información o recurrir a una fuente operativa autorizada.
+
+
+
+
+LÚMINA AI | Documentación ficticia de prueba                                                             2
+

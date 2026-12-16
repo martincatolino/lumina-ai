@@ -1,0 +1,114 @@
+{
+  "id": "vManAxRqwVr5KFH3",
+  "name": "LUMINA AI - 02 - Daily Report",
+  "description": null,
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "3c2d8bc1-1b31-420a-8081-2121d8e7b0e3",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "url": "https://api.atlassian.com/ex/jira/YOUR_JIRA_CLOUD_ID/rest/api/3/search/jql",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "jql",
+              "value": "project = MAND AND sprint in openSprints() AND issuetype != Epic ORDER BY key ASC"
+            },
+            {
+              "name": "fields",
+              "value": "summary,status,priority,duedate,issuetype,assignee,labels,customfield_10021"
+            },
+            {
+              "name": "maxResults",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "name": "nextPageToken",
+                    "value": "={{ $response.body.nextPageToken }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.isLast === true }}",
+              "limitPagesFetched": true,
+              "maxRequests": 20
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "5eff03a7-0ea7-483b-8199-2d1d6222161a",
+      "name": "Obtener_Tickets_Sprint"
+    },
+    {
+      "parameters": {
+        "jsCode": "const paginas = $input.all().map(item => item.json);\n\n// 1. Validar respuesta y paginacion\nif (!paginas.length || paginas.some(p => !Array.isArray(p.issues))) {\n  throw new Error('Respuesta de Jira invalida');\n}\n\nif (paginas[paginas.length - 1].isLast !== true) {\n  throw new Error('Paginacion incompleta');\n}\n\n// 2. Consolidar tickets sin duplicados\nconst resultados = paginas.flatMap(p => p.issues);\n\nconst tickets = [...new Map(\n  resultados.map(t => [t.key, t])\n).values()];\n\n// 3. Fechas de Argentina\nconst partes = new Intl.DateTimeFormat('en-CA', {\n  timeZone: 'America/Argentina/Buenos_Aires',\n  year: 'numeric',\n  month: '2-digit',\n  day: '2-digit'\n}).formatToParts(new Date());\n\nconst fecha = tipo => partes.find(p => p.type === tipo).value;\n\nconst hoy = `${fecha('year')}-${fecha('month')}-${fecha('day')}`;\n\nconst limite = new Date(hoy + 'T00:00:00Z');\nlimite.setUTCDate(limite.getUTCDate() + 7);\n\nconst proximos7Dias = limite.toISOString().slice(0, 10);\n\n// 4. Distribucion por estados\nconst total = tickets.length;\n\nconst categoria = t => t.fields.status.statusCategory.key;\n\nconst pendientes = tickets.filter(t =>\n  categoria(t) === 'new'\n);\n\nconst enCurso = tickets.filter(t =>\n  categoria(t) === 'indeterminate'\n);\n\nconst finalizados = tickets.filter(t =>\n  categoria(t) === 'done'\n);\n\nconst abiertos = tickets.filter(t =>\n  categoria(t) !== 'done'\n);\n\n// 5. Porcentaje de avance\nconst avance = total > 0\n  ? Number((finalizados.length / total * 100).toFixed(2))\n  : null;\n\n// 6. Bugs y prioridades\nconst bugsAbiertos = abiertos.filter(t =>\n  String(t.fields.issuetype?.id) === '10008'\n);\n\nconst bugsCriticos = bugsAbiertos.filter(t =>\n  t.fields.priority?.name === 'Highest'\n);\n\n// 7. Vencimientos\nconst vencidos = abiertos.filter(t =>\n  t.fields.duedate && t.fields.duedate < hoy\n);\n\nconst vencenHoy = abiertos.filter(t =>\n  t.fields.duedate === hoy\n);\n\nconst proximosVencimientos = abiertos.filter(t =>\n  t.fields.duedate &&\n  t.fields.duedate > hoy &&\n  t.fields.duedate <= proximos7Dias\n);\n\n// 8. Detectar bloqueos\nconst campoFlagged = 'customfield_10021';\n\nconst bloqueosVerificables = abiertos.every(t =>\n  Object.prototype.hasOwnProperty.call(t.fields, campoFlagged)\n);\n\nconst bloqueados = abiertos.filter(t =>\n  Array.isArray(t.fields[campoFlagged]) &&\n  t.fields[campoFlagged].some(opcion =>\n    opcion.value === 'Impediment'\n  )\n);\n\n// 9. Calidad de la planificacion\nconst sinResponsable = abiertos.filter(t =>\n  !t.fields.assignee\n);\n\nconst sinVencimiento = abiertos.filter(t =>\n  !t.fields.duedate\n);\n\n// 10. Simplificar informacion\nconst resumir = t => ({\n  id: t.key,\n  titulo: t.fields.summary,\n  estado: t.fields.status.name,\n  prioridad: t.fields.priority?.name ?? null,\n  vencimiento: t.fields.duedate ?? null,\n  responsable: t.fields.assignee?.displayName ?? null\n});\n\n// 11. Generar reporte estructurado\nreturn [{\n  json: {\n    proyecto: 'Mandaditos',\n    alcance: 'Sprints activos',\n    fecha_reporte: hoy,\n    fuente: 'Jira Cloud',\n    paginas_recuperadas: paginas.length,\n    paginacion_completa: true,\n    bloqueos_verificables: bloqueosVerificables,\n\n    kpis: {\n      total_tickets: total,\n      pendientes: pendientes.length,\n      en_curso: enCurso.length,\n      finalizados: finalizados.length,\n      avance_porcentaje: avance,\n      bugs_abiertos: bugsAbiertos.length,\n      bugs_criticos: bugsCriticos.length,\n      tickets_vencidos: vencidos.length,\n      vencen_hoy: vencenHoy.length,\n      proximos_vencimientos: proximosVencimientos.length,\n      tickets_bloqueados: bloqueosVerificables\n        ? bloqueados.length\n        : null,\n      sin_responsable: sinResponsable.length,\n      sin_vencimiento: sinVencimiento.length\n    },\n\n    detalle: {\n      en_curso: enCurso.map(resumir),\n      bugs_abiertos: bugsAbiertos.map(resumir),\n      bugs_criticos: bugsCriticos.map(resumir),\n      vencidos: vencidos.map(resumir),\n      vencen_hoy: vencenHoy.map(resumir),\n      proximos_vencimientos: proximosVencimientos.map(resumir),\n      bloqueados: bloqueados.map(resumir)\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "9ca86ed2-bf7a-4147-ab33-7e9407492c5a",
+      "name": "Calcular_KPIs_Sprint"
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Obtener_Tickets_Sprint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obtener_Tickets_Sprint": {
+      "main": [
+        [
+          {
+            "node": "Calcular_KPIs_Sprint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "active": false,
+  "pinData": {},
+  "staticData": null
+}

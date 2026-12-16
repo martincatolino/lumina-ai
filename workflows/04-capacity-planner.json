@@ -1,0 +1,114 @@
+{
+  "id": "LRwfxUrZ7UMXMm9c",
+  "name": "LUMINA AI - 04 - Capacity Planner",
+  "description": null,
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "0268c827-c622-4eca-9dda-c7f6740278c2",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "url": "https://api.atlassian.com/ex/jira/YOUR_JIRA_CLOUD_ID/rest/api/3/search/jql",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "jql",
+              "value": "project = MAND AND sprint in openSprints() AND issuetype != Epic ORDER BY key ASC"
+            },
+            {
+              "name": "fields",
+              "value": "summary,status,assignee,timeestimate,timetracking"
+            },
+            {
+              "name": "maxResults",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "name": "nextPageToken",
+                    "value": "={{ $response.body.nextPageToken }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.isLast === true }}",
+              "limitPagesFetched": true,
+              "maxRequests": 20
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "6f8e1cc7-8691-4e97-bf92-2824b95870be",
+      "name": "Obtener_Carga_Trabajo"
+    },
+    {
+      "parameters": {
+        "jsCode": "const paginas = $input.all().map(i => i.json);\n\nif (!paginas.length ||\n    paginas.some(p => !Array.isArray(p.issues))) {\n  throw new Error('Respuesta de Jira invalida');\n}\n\nif (paginas[paginas.length - 1].isLast !== true) {\n  throw new Error('Paginacion incompleta');\n}\n\nconst tickets = [...new Map(\n  paginas.flatMap(p => p.issues)\n    .map(t => [t.key, t])\n).values()];\n\nconst abiertos = tickets.filter(t =>\n  t.fields.status.statusCategory.key !== 'done'\n);\n\n// Capacidad simulada para el periodo analizado\nconst capacidad = 40;\n\nconst equipo = {};\nconst sinResponsable = [];\nconst sinEstimacion = [];\n\nconst redondear = n => Number(n.toFixed(2));\n\nfor (const t of abiertos) {\n  const f = t.fields;\n  const persona = f.assignee;\n\n  const segundos = f.timeestimate ??\n    f.timetracking?.remainingEstimateSeconds ??\n    null;\n\n  const estimado = typeof segundos === 'number'\n    && segundos >= 0;\n\n  if (!estimado) {\n    sinEstimacion.push(t.key);\n  }\n\n  if (!persona) {\n    sinResponsable.push(t.key);\n    continue;\n  }\n\n  const id = persona.accountId;\n\n  if (!equipo[id]) {\n    equipo[id] = {\n      responsable: persona.displayName,\n      horas_estimadas: 0,\n      tickets: [],\n      tickets_sin_estimacion: []\n    };\n  }\n\n  const recurso = equipo[id];\n\n  recurso.tickets.push(t.key);\n\n  if (estimado) {\n    recurso.horas_estimadas += segundos / 3600;\n  } else {\n    recurso.tickets_sin_estimacion.push(t.key);\n  }\n}\n\nconst recursos = Object.values(equipo).map(r => {\n  const horas = r.horas_estimadas;\n  const cargaIncompleta =\n    r.tickets_sin_estimacion.length > 0;\n\n  return {\n    ...r,\n    horas_estimadas: redondear(horas),\n    capacidad_horas: capacidad,\n    utilizacion_porcentaje:\n      redondear(horas / capacidad * 100),\n    sobrecarga_horas:\n      redondear(Math.max(0, horas - capacidad)),\n    carga_incompleta: cargaIncompleta,\n    estado: horas > capacidad\n      ? 'Sobrecargado'\n      : cargaIncompleta\n        ? 'Datos insuficientes'\n        : horas === capacidad\n          ? 'Capacidad completa'\n          : 'Capacidad disponible'\n  };\n});\n\nreturn [{\n  json: {\n    proyecto: 'Mandaditos',\n    alcance: 'Tickets abiertos de sprints activos',\n    fuente: 'Jira Cloud',\n    capacidad_simulada: true,\n    capacidad_por_persona_horas: capacidad,\n    paginacion_completa: true,\n    total_tickets_abiertos: abiertos.length,\n    recursos_con_tickets_asignados: recursos.length,\n    recursos_sobrecargados: recursos.filter(r =>\n      r.estado === 'Sobrecargado'\n    ).length,\n    tickets_sin_responsable: sinResponsable,\n    tickets_sin_estimacion: sinEstimacion,\n    recursos\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "2bb89993-b632-4ce3-91ae-de14d9e8cfd1",
+      "name": "Calcular_Capacidad_Equipo"
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Obtener_Carga_Trabajo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obtener_Carga_Trabajo": {
+      "main": [
+        [
+          {
+            "node": "Calcular_Capacidad_Equipo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "active": false,
+  "pinData": {},
+  "staticData": null
+}
